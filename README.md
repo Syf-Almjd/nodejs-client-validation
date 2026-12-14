@@ -1,134 +1,101 @@
-# Node.js Validation Backend Service
+# nodejs-client-validation
 
-A simple, scalable, and production-ready backend service built with Node.js and Express. This service provides a basic API endpoint for validating an application name against a predefined list.
+**A minimal Express service that tells a mobile or web client whether its app name is on an allow-list.**
+
+[![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express 5](https://img.shields.io/badge/express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![Last commit](https://img.shields.io/github/last-commit/Syf-Almjd/nodejs-client-validation)](https://github.com/Syf-Almjd/nodejs-client-validation/commits/main)
+
+> Small utility project. It is a deliberately tiny reference backend, not a full authentication system: the check is a name lookup, not a secret.
+
+## What it does
+
+Client apps (for example a Flutter app using the author's [`dart_secure`](https://github.com/Syf-Almjd/dart_secure) package, as the repository description suggests) can call one endpoint with their application name. The server compares it to a comma-separated allow-list from the environment and answers `true` or `false`. Every request is written to an `access.log` file.
 
 ## Features
 
-- **Express Server**: A robust and minimal web framework for Node.js.
-- **Clean Architecture**: The code is structured with a clear separation of concerns (routes, controllers, middleware, utils).
-- **Environment-based Configuration**: Uses a `.env` file to manage environment-specific variables.
-- **Request Logging**: Logs all incoming API requests to `access.log` using the `morgan` middleware.
-- **Dynamic Route Validation**: Validates an `appName` passed as a URL parameter.
+- Single endpoint: `POST /api/validate-app/:appName`
+- Allow-list configured through the `ALLOWED_APPS` environment variable
+- Request logging to `access.log` in Apache "combined" format (`morgan`)
+- Routes/controllers separation, in a few files
 
----
+## Architecture
 
-## Folder Structure
-
-The project follows a clean and scalable architecture, separating different parts of the application into distinct folders.
-
-```
-/
-├── controllers/
-│   └── appController.js    # Handles the business logic for routes.
-|
-├── middleware/
-│   └── (empty)             # For middleware functions (e.g., authentication, error handling).
-|
-├── routes/
-│   └── appRoutes.js        # Defines the API routes and connects them to controllers.
-|
-├── utils/
-│   └── (empty)             # For utility functions (e.g., formatters, helpers).
-|
-├── .env                    # Stores environment variables (not version controlled).
-├── .gitignore              # Specifies files to be ignored by Git.
-├── access.log              # Log file for all API requests (not version controlled).
-├── package.json            # Project metadata and dependencies.
-├── README.md               # This documentation file.
-└── server.js               # The main entry point for the application.
+```mermaid
+sequenceDiagram
+    participant C as Client app
+    participant S as Express server.js
+    participant R as routes/appRoutes.js
+    participant H as controllers/appController.js
+    C->>S: POST /api/validate-app/:appName
+    S->>S: morgan writes access.log
+    S->>R: mounted under /api
+    R->>H: validateApp
+    H->>H: appName in ALLOWED_APPS ?
+    H-->>C: 200 {"isAppVaild": true | false}
 ```
 
----
+## Tech stack
 
-## API Endpoints
+| Area | Technology |
+|---|---|
+| Runtime | Node.js (CommonJS) |
+| Framework | Express 5 |
+| Config | dotenv |
+| Logging | morgan |
 
-### Validate Application
+## Project structure
 
-Validates if a given application name is on the allowed list.
-
-- **URL**: `/api/validate-app/:appName`
-- **Method**: `POST`
-- **URL Params**:
-  - `appName`=[string] (Required) - The name of the app to validate.
-
-#### Success Response (200 OK)
-
-```json
-{
-    "isAppVaild": "true"
-}
+```text
+.
+├── server.js                  # Express app, logging, route mounting
+├── routes/appRoutes.js        # POST /validate-app/:appName
+├── controllers/appController.js  # allow-list check
+├── .env.example               # sample ALLOWED_APPS
+└── package.json
 ```
 
-#### Error Response (400 Bad Request)
+## Getting started
 
-```json
-{
-    "isAppVaild": "false"
-}
-```
+Prerequisites: Node.js and npm.
 
-#### Example `curl` Requests
-
-**Valid App:**
 ```bash
-curl -X POST http://localhost:3000/api/validate-app/diperi-app
+git clone https://github.com/Syf-Almjd/nodejs-client-validation.git
+cd nodejs-client-validation
+npm install
+cp .env.example .env     # then edit ALLOWED_APPS
+node server.js           # listens on PORT, default 4030
 ```
 
-**Invalid App:**
+Configuration (`.env`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ALLOWED_APPS` | none (required) | Comma-separated allowed names, no spaces, e.g. `myappname,anotherapp` |
+| `PORT` | `4030` | Port to listen on |
+
+If `ALLOWED_APPS` is not set, the validation request fails with a server error, so set it before starting.
+
+## API
+
+### `POST /api/validate-app/:appName`
+
+Always answers HTTP 200; the boolean in the body is the result. (The key is spelled `isAppVaild` in the code; clients must use that spelling.)
+
 ```bash
-curl -X POST http://localhost:3000/api/validate-app/invalid-app
+curl -X POST http://localhost:4030/api/validate-app/myappname
+# {"isAppVaild":true}
+
+curl -X POST http://localhost:4030/api/validate-app/unknown-app
+# {"isAppVaild":false}
 ```
 
----
+`GET /` returns the plain text `Backend server is running.`
 
-## Configuration
+## Status
 
-Configuration for the application is managed through a `.env` file in the root of the project.
+Small utility project, kept simple. There are no automated tests yet (`npm test` is a placeholder), no authentication on the endpoint, and no rate limiting.
 
-1.  Create a file named `.env`.
-2.  Add the following variables:
+## Author
 
-```
-# The port the server will run on.
-PORT=3000
-
-# A comma-separated list of allowed application names. No spaces.
-ALLOWED_APPS=diperi-app,another-app,yet-another-app
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v14 or later recommended)
-- [npm](https://www.npmjs.com/)
-
-### Installation
-
-1.  Clone the repository (or download the source code).
-2.  Navigate to the project directory and install the dependencies:
-    ```bash
-    npm install
-    ```
-
-### Running the Server
-
-1.  Make sure you have created and configured your `.env` file as described above.
-2.  Start the server with the following command:
-    ```bash
-    node server.js
-    ```
-3.  The server will be running at `http://localhost:3000`.
-
----
-
-## Logging
-
-All incoming requests to the API are logged to the `access.log` file in the project root. This is handled by the `morgan` middleware.
-
-Example log entry:
-```
-::1 - - [05/Oct/2025:12:00:00 +0000] "POST /api/validate-app/diperi-app HTTP/1.1" 200 58 "-" "curl/7.88.1"
-```
+Built by **Saif Almajd**, full-stack and AI engineer. GitHub: [@Syf-Almjd](https://github.com/Syf-Almjd).
